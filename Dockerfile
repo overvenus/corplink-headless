@@ -44,7 +44,8 @@ COPY --from=builder /out/corplink-headless /opt/Corplink/
 COPY --from=builder /opt/Corplink/corplink-service /opt/Corplink/
 # Install services
 COPY ./scripts/install_service.sh ./scripts/3proxy.cfg /opt/Corplink/
-RUN bash /opt/Corplink/install_service.sh  && rm /opt/Corplink/install_service.sh
+# Generate the D-Bus machine ID per container instead of sharing the build-time ID.
+RUN bash /opt/Corplink/install_service.sh && rm /opt/Corplink/install_service.sh /var/lib/dbus/machine-id
 COPY ./scripts/startup.sh /
 COPY ./scripts/load_private.sh /opt/Corplink/load_private.sh
 RUN mkdir -p /opt/Corplink/private && chmod 0700 /opt/Corplink/private

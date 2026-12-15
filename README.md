@@ -56,6 +56,18 @@ docker exec -it corplink less -rf +F /var/log/corplink-headless/stdout.log
 3. Access corplink network via http proxy: localhost:8888 or socks5 proxy: localhost:1088.
   You can also route traffic to the container. The container will do SNAT for all traffic sent to it.
 
+### DNS inside the container
+
+The container starts with `223.5.5.5` and `114.114.114.114` in `/etc/resolv.conf`.
+On VPN connection, `corplink-service` starts dnsmasq and configures split DNS over
+the container's own system D-Bus. The service manages the resolver across VPN
+connections. No NetworkManager daemon or host bus mount is required.
+
+To check a connection, inspect `/etc/resolv.conf` and look for
+`dnsmasq setservers` or `setupDNS failed` in `/opt/Corplink/logs/corplink.log`.
+DNS rules select the resolver. The kernel routing table determines the path to
+the resolved IP address.
+
 ### HTTP request privacy
 
 3proxy removes `Forwarded`, `X-Forwarded-*`, `Via`, `X-Real-IP`

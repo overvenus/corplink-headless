@@ -25,6 +25,10 @@ install_runtime_dependencies() {
 
     local packages=(
         supervisor
+        # Corplink starts dnsmasq itself and sends split DNS rules over the system bus.
+        dnsmasq-base
+        dbus-daemon
+        dbus-system-bus-common
         jq
         iptables
         iproute2
@@ -60,6 +64,29 @@ install_runtime_artifacts() {
 }
 
 write_supervisor_programs() {
+    # Corplink passes this directory to dnsmasq. Drop answers cached under
+    # the previous split DNS rules when SetServersEx changes the upstreams.
+    mkdir -p /etc/NetworkManager/dnsmasq.d /etc/dbus-1/system.d
+    echo clear-on-reload >/etc/NetworkManager/dnsmasq.d/corplink.conf
+
+    # Corplink uses NetworkManager's bus name. dnsmasq registers it as root
+    # before dropping privileges, and corplink-service calls it as root.
+    cat > /etc/dbus-1/system.d/corplink-dnsmasq.conf <<'EOF'
+<busconfig>
+  <policy user="root">
+    <allow own="org.freedesktop.NetworkManager.dnsmasq"/>
+    <allow send_destination="org.freedesktop.NetworkManager.dnsmasq"/>
+  </policy>
+</busconfig>
+EOF
+
+    cat <<EOF >"${SUPERVISOR_CONF_DIR}/dbus.conf"
+[program:dbus]
+command=/usr/bin/dbus-daemon --system --nofork --nopidfile
+autorestart=true
+priority=0
+EOF
+
     # corplink-service
     mkdir -p /var/log/corplink/
     cat <<EOF >"${SUPERVISOR_CONF_DIR}/corplink.conf"
@@ -99,36 +126,6 @@ autostart=true
 autorestart=true
 stderr_logfile=/var/log/supervisor/3proxy.err
 stdout_logfile=/var/log/supervisor/3proxy.log
-EOF
-
-    # Automatic fix dns
-    cat <<EOF >/usr/local/bin/fixdns.sh
-#!/bin/bash
-set -x
-while true; do
-  sleep 5
-    if [[ -f /opt/Corplink/vpn.conf ]]; then
-        dns=\$(jq -r '.DNS[0] // empty' /opt/Corplink/vpn.conf 2>/dev/null)
-        [[ -n "\$dns" ]] || continue
-        printf -v resolv_conf 'nameserver %s\\nnameserver 114.114.114.114\\nnameserver 1.1.1.1\\n' "\$dns"
-    else
-        printf -v resolv_conf '%s\\n' \\
-            'nameserver 114.114.114.114' \\
-            'nameserver 1.1.1.1'
-    fi
-    cmp -s <(printf '%s' "\$resolv_conf") /etc/resolv.conf && continue
-    printf '%s' "\$resolv_conf" >/etc/resolv.conf
-done
-EOF
-    chmod +x /usr/local/bin/fixdns.sh
-    mkdir -p /var/log/fixdns/
-    cat <<EOF >"${SUPERVISOR_CONF_DIR}/fixdns.conf"
-[program:fixdns]
-command=/usr/local/bin/fixdns.sh
-autostart=true
-autorestart=true
-stderr_logfile=/var/log/fixdns/stderr.log
-stdout_logfile=/var/log/fixdns/stdout.log
 EOF
 
     # Fix ssh stuck at debug1: expecting SSH2_MSG_KEX_DH_GEX_REPLY

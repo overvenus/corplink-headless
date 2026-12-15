@@ -14,6 +14,12 @@ if [ -f /opt/Corplink/load_private.sh ]; then
     . /opt/Corplink/load_private.sh
 fi
 
+# Corplink reads these upstreams before switching resolv.conf to its own
+# dnsmasq on VPN connect. Leave subsequent changes and cleanup to Corplink.
+printf '%s\n' 'nameserver 223.5.5.5' 'nameserver 114.114.114.114' >/etc/resolv.conf
+mkdir -p /run/dbus /run/NetworkManager
+dbus-uuidgen --ensure
+
 iptables -t nat -F
 iptables -t nat -A POSTROUTING -j MASQUERADE
 
