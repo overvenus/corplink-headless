@@ -32,7 +32,12 @@ endif
 run_args := --cap-add NET_ADMIN --cap-add NET_RAW
 system_start := container system start
 remove := container delete --force
+ifneq ($(strip $(BUILD_PROXY)),)
+export BUILD_PROXY
+build_cmd = python3 scripts/apple_build_proxy.py --arch arm64
+else
 build_cmd = container build --arch arm64
+endif
 else
 $(error RUNTIME must be docker or container)
 endif

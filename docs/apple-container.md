@@ -58,6 +58,38 @@ Apple container has no restart policy. After a reboot or logout, run
 `make start`. A stopped container keeps its filesystem, including the
 Feilian login state; `make destroy` removes it.
 
+## Build through a local HTTP proxy
+
+Set `BUILD_PROXY` to the address of an HTTP or mixed proxy reachable from
+the Mac. Use `host:port` or `http://host:port`. For a local proxy, set
+`PROXY_PORT` in your shell to its listening port before running the example.
+The helper requires Python 3.9 or later.
+
+```bash
+container system start
+make build BUILD_PROXY="127.0.0.1:$PROXY_PORT"
+```
+
+Inside the BuildKit VM, `127.0.0.1` points to the VM itself. The helper starts
+the builder, reads its IPv4 address and gateway from the default network,
+and listens on a temporary gateway port. Only the builder's IP can use this
+relay. The helper forwards connections to the specified proxy and closes
+the listener when the build exits.
+
+The host CLI receives the specified proxy in its environment. Dockerfile
+`RUN` steps receive the relay address through the standard `HTTP_PROXY` and
+`HTTPS_PROXY` build arguments. The default `NO_PROXY` list keeps Go modules
+and the arm64 Feilian download on a direct connection. Override the list
+with `BUILD_NO_PROXY`, for example to proxy both downloads.
+
+```bash
+make build BUILD_PROXY="127.0.0.1:$PROXY_PORT" BUILD_NO_PROXY=localhost,127.0.0.1
+```
+
+Omit `BUILD_PROXY` for a normal build. The relay only applies to Apple
+container builds and leaves the Mac's proxy settings and image environment
+unchanged.
+
 ## Private images
 
 Build locally with private files and run that tag:
@@ -79,4 +111,3 @@ not been exercised yet:
 - `iptables -t nat` with `NET_ADMIN` + `NET_RAW`.
 - Whether the guest exposes `/sys/class/dmi/id/product_uuid`. If it does, the
   device ID follows that UUID instead of the hostname.
-- Building with `container build`.

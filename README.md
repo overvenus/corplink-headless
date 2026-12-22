@@ -104,6 +104,9 @@ for setup, 3proxy routing examples, and validation.
 Apple container runs the same arm64 image in a lightweight VM. It needs an
 Apple silicon Mac and macOS 26 or later.
 
+To [build through a local HTTP proxy](docs/apple-container.md#build-through-a-local-http-proxy)
+on the Mac, run `make build BUILD_PROXY="127.0.0.1:$PROXY_PORT"`.
+
 ```bash
 container system start
 container run -d \
