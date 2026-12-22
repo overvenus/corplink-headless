@@ -6,7 +6,31 @@ uses the same multi-arch image as Docker; on Apple silicon the arm64 variant is
 selected, which contains the arm64 Feilian service.
 
 Requirements: an Apple silicon Mac, macOS 26 or later (container networking
-needs it), and the `container` CLI.
+needs it), the `container` CLI, and a guest kernel with TUN and nf_tables
+support (see below).
+
+## Guest kernel
+
+Upgrading the `container` CLI does not necessarily update a default kernel
+installed by an earlier version. Kernel 6.12.28 lacks both TUN and nf_tables;
+6.18.15, recommended by `container` 0.12.1, has both. With the old kernel the
+container exits immediately and `container logs ubuntu` shows:
+
+```text
+iptables v1.8.10 (nf_tables): Could not fetch rule set generation id: Invalid argument
+```
+
+Install the kernel recommended by your `container` version, then recreate the
+container:
+
+```bash
+container system kernel set --recommended
+make destroy   # also removes the login state, if any
+make up COMPANY_CODE=your_company
+```
+
+The command downloads a full Kata Containers release (about 600 MB) and
+installs only its kernel. It changes the default for all new containers.
 
 ## Start
 
@@ -104,10 +128,9 @@ make up COMPANY_CODE=your_company IMAGE=corplink:private
 
 ## Not yet verified on Apple container
 
-The image is tested under Docker on Linux. These Apple container specifics have
-not been exercised yet:
+The image is tested under Docker on Linux. With `container` 0.12.1 and kernel
+6.18.15, all services start, the `iptables` NAT rule applies, TUN devices can be
+created, and the guest exposes no `/sys/class/dmi/id/product_uuid`, so the
+device ID follows the hostname. Not exercised yet:
 
-- `/dev/net/tun` and VPN routing through the Feilian TUN interface.
-- `iptables -t nat` with `NET_ADMIN` + `NET_RAW`.
-- Whether the guest exposes `/sys/class/dmi/id/product_uuid`. If it does, the
-  device ID follows that UUID instead of the hostname.
+- VPN routing through the Feilian TUN interface.

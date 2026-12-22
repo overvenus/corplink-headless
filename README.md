@@ -102,12 +102,15 @@ for setup, 3proxy routing examples, and validation.
 ## Usage on macOS (Apple container)
 
 Apple container runs the same arm64 image in a lightweight VM. It needs an
-Apple silicon Mac and macOS 26 or later.
+Apple silicon Mac and macOS 26 or later. If the container exits immediately with
+an `iptables ... (nf_tables)` error, [update the guest kernel](docs/apple-container.md#guest-kernel).
 
 To [build through a local HTTP proxy](docs/apple-container.md#build-through-a-local-http-proxy)
 on the Mac, run `make build BUILD_PROXY="127.0.0.1:$PROXY_PORT"`.
 
 ```bash
+# Needed once if your default kernel came from an older `container` version: it may lack the TUN and nf_tables support the VPN and iptables need.
+# container system kernel set --recommended
 container system start
 container run -d \
   --name=ubuntu \
