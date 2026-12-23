@@ -114,10 +114,12 @@ make up COMPANY_CODE=your_company IMAGE=corplink:private
 `PLATFORMS` names a single platform; the default multi-platform build stays in
 the Buildx cache.
 
-`INCLUDE_PRIVATE` accepts `0` (default) or `1`. The Makefile passes this environment
-variable as a Docker build argument and rejects the public `latest` tags for private
-builds. For a direct `docker build`, pass the build argument and supply a separate
-local tag with `-t`.
+`INCLUDE_PRIVATE` accepts `0` (default) or `1`. For private builds, `make build`
+rejects public `latest` tags and checks for at least one file or symlink under
+`private/image/` before starting the builder. It ignores `.gitkeep` and `.DS_Store`.
+Initialize the submodule or add local configuration if the check fails.
+Direct `docker build` commands skip these Makefile checks. Pass the build
+argument and supply a separate local tag with `-t`.
 The default final stage does not inherit any layer that copies private files.
 
 ```sh

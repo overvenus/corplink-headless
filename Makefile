@@ -58,6 +58,10 @@ build:
 				echo 'Set IMAGE to a separate tag for the private build, such as IMAGE=corplink:private.' >&2; \
 				exit 1 ;; \
 		esac; \
+		if ! find private/image \( -type f -o -type l \) ! -name .gitkeep ! -name .DS_Store -print 2>/dev/null | grep -q .; then \
+			echo 'INCLUDE_PRIVATE=1 requires files in private/image/. Run git submodule update --init private or add local configuration.' >&2; \
+			exit 1; \
+		fi; \
 	fi
 	$(build_cmd) --build-arg INCLUDE_PRIVATE=$(INCLUDE_PRIVATE) -t "$(IMAGE)" .
 
