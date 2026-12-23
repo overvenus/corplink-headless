@@ -130,13 +130,14 @@ EOF
 
     # Fix ssh stuck at debug1: expecting SSH2_MSG_KEX_DH_GEX_REPLY
     # See https://serverfault.com/a/670081
-    cat <<EOF >/usr/local/bin/fixsshmtu.sh
+    cat <<'EOF' >/usr/local/bin/fixsshmtu.sh
 #!/bin/bash
-set -x
 while true; do
   sleep 10
-  mtu=\$(cat /sys/class/net/utun/mtu  2>/dev/null)
-  [[ "\$mtu" -eq 1200 ]] && continue
+  # The interface only exists while the VPN is connected.
+  [[ -r /sys/class/net/utun/mtu ]] || continue
+  read -r mtu < /sys/class/net/utun/mtu || continue
+  [[ "$mtu" == 1200 ]] && continue
   ifconfig utun mtu 1200
 done
 EOF
@@ -153,9 +154,8 @@ EOF
 
     # Ensure the GitHub route uses the VPN interface.
     # See https://api.github.com/meta
-    cat <<EOF >/usr/local/bin/fixroute.sh
+    cat <<'EOF' >/usr/local/bin/fixroute.sh
 #!/bin/bash
-set -x
 routes=(
     185.199.108.0/22
     192.30.252.0/22
@@ -164,16 +164,12 @@ routes=(
 )
 while true; do
     sleep 5
-    if [[ -d /sys/class/net/utun ]]; then
-        for route in "\${routes[@]}"; do
-            ip route show "\$route" dev utun | grep -q . && continue
-            ip route add "\$route" dev utun
-        done
-    else
-        for route in "\${routes[@]}"; do
-            ip route del "\$route" dev utun 2>/dev/null || true
-        done
-    fi
+    # Linux removes device routes when the interface disappears.
+    [[ -d /sys/class/net/utun ]] || continue
+    for route in "${routes[@]}"; do
+        current=$(ip route show "$route" dev utun) || continue
+        [[ -n "$current" ]] || ip route add "$route" dev utun
+    done
 done
 EOF
     chmod +x /usr/local/bin/fixroute.sh
